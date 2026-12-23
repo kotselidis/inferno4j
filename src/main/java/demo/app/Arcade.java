@@ -129,6 +129,9 @@ public class Arcade {
             }
             var scene = new Scene(wad, level, game);
             try (var eye = Eye.open(scene, game)) {
+                if (cleaner != null) {
+                    eye.look(cleaner); // compiled before anybody waits for it
+                }
                 if (gpuMillis == 0) {
                     gpuMillis = Start.millis();
                     LOG.infof("the GPU answers after %d ms: %s, glare with %s", gpuMillis, eye.device(), eye.fourier.label);

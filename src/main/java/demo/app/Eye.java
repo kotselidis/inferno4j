@@ -177,8 +177,7 @@ final class Eye implements AutoCloseable {
             }
         }
         graph.task("print", Develop::print, context, view, a, redGreen, blue, picture, WIDTH, HEIGHT)
-                .transferToHost(DataTransferMode.EVERY_EXECUTION, picture)
-                .transferToHost(DataTransferMode.UNDER_DEMAND, light);
+                .transferToHost(DataTransferMode.EVERY_EXECUTION, picture);
     }
 
     private static WorkerGrid screen() {
