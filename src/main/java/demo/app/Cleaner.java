@@ -1,6 +1,8 @@
 package demo.app;
 
 import java.io.IOException;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -60,9 +62,7 @@ final class Cleaner extends Module {
             said = new float[shares.getSize()];
         }
         said = Grad.inference(() -> forward(Tensor.of(features, 1, Develop.FEATURES, ROWS, COLUMNS))).toFloatArray(said);
-        for (int i = 0; i < said.length; i++) {
-            shares.set(i, said[i]);
-        }
+        MemorySegment.copy(said, 0, shares.getSegment(), ValueLayout.JAVA_FLOAT, 0, said.length);
     }
 
     /** Compiles it, so that the first picture does not wait. */
