@@ -34,7 +34,6 @@
 //SOURCES src/main/java/demo/app/Wad.java
 //SOURCES src/main/java/demo/app/World.java
 //FILES META-INF/resources/index.html=src/main/resources/META-INF/resources/index.html
-//FILES META-INF/resources/logos/duke.svg=src/main/resources/META-INF/resources/logos/duke.svg
 //FILES META-INF/resources/logos/jbang.png=src/main/resources/META-INF/resources/logos/jbang.png
 //FILES META-INF/resources/logos/quarkus.svg=src/main/resources/META-INF/resources/logos/quarkus.svg
 //FILES META-INF/resources/logos/tornadovm.png=src/main/resources/META-INF/resources/logos/tornadovm.png

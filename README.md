@@ -11,7 +11,7 @@ sounds, are from [Freedoom](https://freedoom.github.io), a free game.
 
 [The video, with sound](media/inferno4j.mp4)
 
-<p><img src="src/main/resources/META-INF/resources/logos/duke.svg" height="44" alt="Java"> &nbsp; <img src="src/main/resources/META-INF/resources/logos/tornadovm.png" height="44" alt="TornadoVM"> &nbsp; <img src="src/main/resources/META-INF/resources/logos/jitnn.svg" height="44" alt="jitNN"> &nbsp; <img src="src/main/resources/META-INF/resources/logos/quarkus.svg" height="44" alt="Quarkus"> &nbsp; <img src="src/main/resources/META-INF/resources/logos/jbang.png" height="44" alt="JBang"></p>
+<p><img src="src/main/resources/META-INF/resources/logos/tornadovm.png" height="44" alt="TornadoVM"> &nbsp; <img src="src/main/resources/META-INF/resources/logos/jitnn.svg" height="44" alt="jitNN"> &nbsp; <img src="src/main/resources/META-INF/resources/logos/quarkus.svg" height="44" alt="Quarkus"> &nbsp; <img src="src/main/resources/META-INF/resources/logos/jbang.png" height="44" alt="JBang"></p>
 
 ## Run it
 
@@ -75,6 +75,10 @@ Below the picture you choose a level by its plan, how hard it is, and the light:
 filter, not cleaned, or flat, one brightness for each room. **Let it play** gives the controls to the computer, which is not very good at it. **Show the code** shows the kernels.
 
 ## How it works
+
+[Watch the video with sound](https://mikepapadim.github.io/java-gpu-ai-demos/#inferno4j) (48 s), or look at one scene in the four kinds of light:
+
+![The same scene with flat light, with grainy ray traced light, cleaned by the filter, and cleaned by the network](media/stages.jpg)
 
 1. **The rays** are in [`Trace`](src/main/java/demo/app/Trace.java), a kernel in plain Java. For each of 960 x 544 dots, one ray finds what is
    seen, one looks for a lamp, and one goes off in any direction to fetch the light from there. They walk over a grid of 64 x 64 units.
