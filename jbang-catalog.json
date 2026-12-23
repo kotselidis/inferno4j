@@ -1,0 +1,10 @@
+{
+  "catalogs": {},
+  "aliases": {
+    "inferno": {
+      "script-ref": "Demo.java",
+      "description": "Inferno4j: an old-school shooter, ray traced in Java on the GPU"
+    }
+  },
+  "templates": {}
+}

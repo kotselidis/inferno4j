@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inferno4j: an old-school shooter, ray traced in Java on the GPU</title>
+<link rel="icon" href="data:,">
+<style>
+:root { --bg: #0a0807; --panel: #17120f; --line: #38291f; --text: #f3e9df; --dim: #b5a08d; --accent: #ff9a3d; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: min(1480px, calc((100vh - 150px) * 1.765 + 40px)); padding: 12px 20px; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+header { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+h1 { margin: 0; font-size: 22px; flex: 1; }
+h1 small { color: var(--dim); font-weight: 400; font-size: 15px; margin-left: 8px; }
+#stage { position: relative; aspect-ratio: 960 / 544; overflow: hidden; border-radius: 10px; background: #000; user-select: none; }
+#stage:fullscreen { border-radius: 0; }
+#stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#gun { image-rendering: pixelated; }
+#hud { position: absolute; inset: auto 0 0; display: flex; align-items: end; gap: 26px; padding: 12px 20px; font-weight: 700; text-shadow: 0 2px 6px #000, 0 0 2px #000; pointer-events: none; }
+#hud div { display: flex; flex-direction: column; line-height: 1.05; font-size: 34px; font-variant-numeric: tabular-nums; }
+#hud small { font-size: 12px; font-weight: 600; color: #e6d3bf; }
+#hud canvas { position: static; width: auto; height: 62px; image-rendering: pixelated; }
+#hud .push { margin-left: auto; text-align: right; }
+#keys { display: flex; gap: 5px; height: 12px; }
+#keys i { width: 12px; height: 12px; border-radius: 3px; box-shadow: 0 0 6px #000; }
+#message { position: absolute; top: 14px; left: 20px; font-weight: 600; font-size: 18px; text-shadow: 0 2px 5px #000, 0 0 2px #000; pointer-events: none; }
+#cross { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 2px; background: #fffb; box-shadow: 0 0 3px #000; pointer-events: none; }
+#over { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; background: #0009; cursor: pointer; }
+#over h2 { margin: 0; font-size: 34px; }
+#over p { margin: 0; color: #eadccd; white-space: pre-line; }
+kbd { padding: 1px 7px; border: 1px solid #ffffff55; border-radius: 5px; font: inherit; font-size: 14px; }
+button, select { padding: 7px 12px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#code { position: absolute; inset: 0; margin: 0; padding: 18px; overflow: auto; background: #120d0af2; font-size: 13px; user-select: text; }
+#server { margin-top: 10px; padding: 9px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; color: var(--dim); }
+#server b { color: var(--accent); }
+#choose { display: flex; flex-wrap: wrap; gap: 10px 26px; align-items: center; margin-top: 12px; }
+fieldset { display: flex; margin: 0; padding: 0; border: 0; }
+legend { float: left; padding: 7px 10px 7px 0; color: var(--dim); }
+fieldset label { padding: 7px 13px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; margin-left: -1px; }
+fieldset label:first-of-type { border-radius: 8px 0 0 8px; } fieldset label:last-of-type { border-radius: 0 8px 8px 0; }
+fieldset label:has(:checked) { background: var(--accent); color: #1a0e04; font-weight: 600; }
+fieldset label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+fieldset input { position: absolute; opacity: 0; pointer-events: none; }
+#levels { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+#levels button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px 5px; font-size: 13px; color: var(--dim); }
+#levels button:hover { border-color: var(--accent); color: var(--text); }
+#levels button[aria-current=true] { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+#levels svg { width: 100%; height: 74px; fill: none; stroke: currentColor; }
+#levels path { vector-effect: non-scaling-stroke; } #levels .steps { opacity: 0.3; }
+footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 30px; margin: 18px 0 8px; color: var(--dim); }
+footer a { display: flex; align-items: center; gap: 9px; color: inherit; text-decoration: none; } footer a:hover { color: var(--text); }
+footer img { height: 30px; } footer p { margin: 0; font-size: 13px; flex-basis: 100%; }
+@media (max-width: 800px) { #levels { grid-template-columns: repeat(4, minmax(0, 1fr)); } h1 small { display: none; } }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Inferno4j <small>ray traced in Java on the GPU</small></h1>
+  <button id="alone" aria-pressed="false">Let it play</button>
+  <button id="sound" aria-pressed="true">Sound on</button>
+  <button id="full">Full screen</button>
+  <button id="show" aria-pressed="false">Show the code</button>
+</header>
+<div id="stage">
+  <canvas id="picture" width="960" height="544" aria-label="The game"></canvas>
+  <canvas id="gun" width="960" height="544"></canvas>
+  <div id="cross"></div>
+  <div id="message" aria-live="polite"></div>
+  <div id="hud" hidden>
+    <canvas id="face" width="35" height="31"></canvas>
+    <div><small>Health</small><span id="health"></span></div>
+    <div><small>Armour</small><span id="armour"></span></div>
+    <div id="keyring"><small>Keys</small><span id="keys"></span></div>
+    <div class="push"><small id="weapon"></small><span id="ammo"></span></div>
+  </div>
+  <div id="over"><h2 id="title">Starting</h2><p id="text"></p></div>
+  <pre id="code" tabindex="0" hidden></pre>
+</div>
+<div id="choose">
+  <fieldset id="looks"><legend>Light</legend>
+    <label><input type="radio" name="look" value="0" checked>Ray traced</label><label><input type="radio" name="look" value="1">Rays before cleaning</label><label><input type="radio" name="look" value="2">Flat</label></fieldset>
+  <fieldset id="skills"><legend>Difficulty</legend>
+    <label><input type="radio" name="skill" value="0">Easy</label><label><input type="radio" name="skill" value="1" checked>Medium</label><label><input type="radio" name="skill" value="2">Hard</label></fieldset>
+</div>
+<div id="levels" role="group" aria-label="Levels"></div>
+<div id="server"><b id="server-name">Connecting</b> <span id="server-facts"></span> <span id="speed"></span></div>
+<footer>
+  <a href="https://openjdk.org"><img src="logos/duke.svg" alt="">Java</a>
+  <a href="https://github.com/beehive-lab/TornadoVM"><img src="logos/tornadovm.png" alt="">TornadoVM</a>
+  <a href="https://quarkus.io"><img src="logos/quarkus.svg" alt="">Quarkus</a>
+  <a href="https://www.jbang.dev"><img src="logos/jbang.png" alt="">JBang</a>
+  <p>Levels, pictures and sounds are from <a style="display:inline;text-decoration:underline" href="https://freedoom.github.io">Freedoom</a>. It is not affiliated with that project, nor with any maker of games.</p>
+</footer>
+<script type="module">
+const $ = id => document.getElementById(id), stage = $('stage'), pen = $('picture').getContext('2d'), gunPen = $('gun').getContext('2d'), facePen = $('face').getContext('2d');
+let socket, news, playing = false, held = 0, weapon = -1, right = 0, down = 0, status = {}, frames = 0, quiet = false;
+
+// pictures and sounds out of the WAD
+const pictures = new Map(), sounds = new Map();
+function picture(name) {
+  if (!pictures.has(name)) {
+    pictures.set(name, null);
+    fetch(`/api/picture/${name}`).then(async r => {
+      if (!r.ok) return;
+      const bytes = await r.arrayBuffer(), [w, h, left, top] = new Int16Array(bytes, 0, 4), canvas = new OffscreenCanvas(w, h);
+      canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(bytes, 8), w, h), 0, 0);
+      pictures.set(name, {canvas, w, h, left, top});
+    });
+  }
+  return pictures.get(name);
+}
+let audio;
+async function sound(name) {
+  if (!sounds.has(name)) sounds.set(name, (async () => {
+    const lump = await (await fetch(`/api/sound/${name}`)).arrayBuffer(), view = new DataView(lump), rate = view.getUint16(2, true), n = Math.min(view.getUint32(4, true), lump.byteLength - 8);
+    const buffer = audio.createBuffer(1, n, rate), out = buffer.getChannelData(0), bytes = new Uint8Array(lump, 8, n);
+    for (let i = 0; i < n; i++) out[i] = (bytes[i] - 128) / 128;
+    return buffer;
+  })());
+  return sounds.get(name);
+}
+async function play({name, loud, side}) {
+  if (!audio || quiet) return;
+  const source = audio.createBufferSource(), gain = audio.createGain(), pan = audio.createStereoPanner();
+  source.buffer = await sound(name); gain.gain.value = loud * loud * 0.5; pan.pan.value = side;
+  source.connect(gain).connect(pan).connect(audio.destination); source.start();
+}
+
+// what the page draws over the picture
+let drawnFace = '', killed = 0, grin = 0;
+function overlay(t) {
+  gunPen.clearRect(0, 0, 960, 544);
+  if (news && news.health > 0 && !news.done) {
+    const scale = 544 / 200, sway = news.moving && (playing || status.alone) ? 1 : 0, x = 480 - 160 * scale + sway * 22 * Math.cos(t / 190), y = sway * 14 * Math.abs(Math.sin(t / 190));
+    gunPen.imageSmoothingEnabled = false;
+    for (const [name, light] of [[news.gun, Math.min(0.35 + news.light * 1.9, 1.25)], [news.fire, 1.3]]) {
+      const p = name && picture(name);
+      if (p) {
+        gunPen.filter = `brightness(${light.toFixed(2)})`;
+        gunPen.drawImage(p.canvas, x + (1 - p.left) * scale, y + (32 - p.top) * scale, p.w * scale, p.h * scale);
+      }
+    }
+    gunPen.filter = 'none';
+  }
+  if (news) {
+    if (news.kills !== killed) { killed = news.kills; grin = t + 700; }
+    const pain = Math.min(4, Math.max(0, Math.floor((100 - news.health) / 20)));
+    const face = news.health <= 0 ? 'STFDEAD0' : news.hurt ? `STFOUCH${pain}` : t < grin ? `STFEVL${pain}` : news.fire ? `STFKILL${pain}` : `STFST${pain}${Math.floor(t / 900) % 3}`;
+    const p = picture(face);
+    if (p && face !== drawnFace) { drawnFace = face; facePen.clearRect(0, 0, 35, 31); facePen.drawImage(p.canvas, (35 - p.w) / 2, 31 - p.h); }
+  }
+  requestAnimationFrame(overlay);
+}
+requestAnimationFrame(overlay);
+
+const COLOURS = ['#4d7dff', '#ffd23d', '#ff4438'];
+function tell(n) {
+  const before = news;
+  news = n;
+  n.sounds.forEach(play);
+  $('hud').hidden = false;
+  $('health').textContent = n.health; $('armour').textContent = n.armour;
+  $('ammo').textContent = n.ammo < 0 ? '∞' : n.ammo; $('weapon').textContent = n.weapon;
+  $('message').textContent = n.message;
+  $('keyring').hidden = !n.keys.some(k => k);
+  if (!before || String(before.keys) !== String(n.keys)) $('keys').innerHTML = n.keys.map((k, i) => k ? `<i style="background:${COLOURS[i]}"></i>` : '').join('');
+  if (!before || before.level !== n.level) { mark(); killed = n.kills; }
+  if (!before || before.done !== n.done || before.level !== n.level) cover();
+}
+function cover() {
+  const over = $('over'), time = news && `${Math.floor(news.seconds / 60)}:${String(news.seconds % 60).padStart(2, '0')}`;
+  if (status.problem) { $('title').textContent = 'It cannot run here'; $('text').textContent = status.problem; over.hidden = false; }
+  else if (!status.ready) { $('title').textContent = status.doing ?? 'Connecting'; $('text').textContent = ''; over.hidden = false; }
+  else if (news?.done) { $('title').textContent = `${news.level} is done`; $('text').textContent = `Monsters ${news.kills} of ${news.monsters}\nItems ${news.items} of ${news.allItems}\nSecrets ${news.secrets} of ${news.allSecrets}\nTime ${time}\n\nPress Space or fire to go on`; over.hidden = false; }
+  else if (!playing && !status.alone) {
+    $('title').textContent = news?.seconds ? 'Paused. Click to go on' : 'Click to play';
+    $('text').innerHTML = '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move &nbsp; mouse or <kbd>←</kbd> <kbd>→</kbd> look &nbsp; click or <kbd>Ctrl</kbd> fire<br><br><kbd>Space</kbd> or <kbd>E</kbd> open &nbsp; <kbd>Shift</kbd> run &nbsp; <kbd>1</kbd> to <kbd>6</kbd> weapons &nbsp; <kbd>Esc</kbd> pause';
+    over.hidden = false;
+  } else over.hidden = true;
+}
+
+// keys and mouse
+const KEYS = {KeyW: 0, ArrowUp: 0, KeyS: 1, ArrowDown: 1, KeyA: 2, KeyD: 3, ControlLeft: 4, ControlRight: 4, Space: 5, KeyE: 5, ShiftLeft: 6, ShiftRight: 6};
+const WEAPONS = {Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Digit5: 5, Digit6: 0}, arrows = {ArrowLeft: 0, ArrowRight: 0};
+const typing = e => ['INPUT', 'BUTTON', 'A'].includes(e.target.tagName) || !$('code').hidden;
+onkeydown = e => {
+  if (e.code === 'Escape') { pause(); return; }
+  if (typing(e) || !(e.code in KEYS || e.code in WEAPONS || e.code in arrows)) return;
+  e.preventDefault();
+  if (!playing && status.ready && !e.repeat) begin(false);
+  if (e.code in KEYS) held |= 1 << KEYS[e.code]; else if (e.code in WEAPONS) weapon = WEAPONS[e.code]; else arrows[e.code] = 1;
+};
+onkeyup = e => { if (e.code in KEYS) held &= ~(1 << KEYS[e.code]); if (e.code in arrows) arrows[e.code] = 0; };
+function begin(mouse) {
+  if (!status.ready) return;
+  audio ??= new AudioContext(); audio.resume();
+  if (status.alone) alone(false);
+  playing = true; cover();
+  if (mouse) stage.requestPointerLock()?.catch?.(() => { /* the arrow keys turn as well */ });
+}
+function pause() { playing = false; held = 0; arrows.ArrowLeft = arrows.ArrowRight = 0; if (document.pointerLockElement) document.exitPointerLock(); cover(); }
+stage.onmousedown = e => {
+  if (!$('code').hidden) return;
+  document.activeElement?.blur?.();
+  if (!playing || !document.pointerLockElement) begin(true);
+  if (news?.done || document.pointerLockElement) held |= 1 << 4;
+};
+onmouseup = () => { held &= ~(1 << 4); };
+onmousemove = e => { if (document.pointerLockElement) { right += e.movementX * 0.0022; down += e.movementY * 0.0022; } };
+document.onpointerlockchange = () => { if (!document.pointerLockElement) pause(); };
+onblur = pause;
+setInterval(() => {
+  if (socket?.readyState !== WebSocket.OPEN) return;
+  const bytes = new DataView(new ArrayBuffer(12));
+  right += (arrows.ArrowRight - arrows.ArrowLeft) * 0.045;
+  bytes.setInt16(0, held | (playing ? 128 : 0), true); bytes.setInt16(2, weapon, true); bytes.setFloat32(4, right, true); bytes.setFloat32(8, down, true);
+  socket.send(bytes.buffer); weapon = -1; right = down = 0;
+}, 16);
+
+const DRAWN = new Uint8Array(1);
+function connect() {
+  socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/play`);
+  socket.binaryType = 'arraybuffer';
+  socket.onmessage = ({data}) => {
+    if (typeof data === 'string') return tell(JSON.parse(data));
+    pen.putImageData(new ImageData(new Uint8ClampedArray(data), 960, 544), 0, 0); frames++; socket.send(DRAWN);
+  };
+  socket.onclose = () => { $('server-name').textContent = 'Quarkus has stopped'; status = {}; setTimeout(connect, 1500); };
+}
+connect();
+setInterval(async () => {
+  try {
+    const [s, now] = await Promise.all(['server', 'status'].map(async p => (await fetch(`/api/${p}`)).json())), sec = ms => (ms / 1000).toFixed(2);
+    const changed = JSON.stringify([status.ready, status.doing, status.problem, status.alone]) !== JSON.stringify([now.ready, now.doing, now.problem, now.alone]);
+    status = now;
+    if (changed) { cover(); $('alone').ariaPressed = String(now.alone); $('alone').textContent = now.alone ? 'Take over' : 'Let it play'; }
+    if (now.ready && !$('levels').childElementCount) await plans();
+    if (now.ready) for (const name of ['look', 'skill']) document.querySelector(`[name=${name}][value="${now[name]}"]`).checked = true;
+    $('server-name').textContent = `Quarkus ${s.version} is running`;
+    $('server-facts').textContent = `Java ${s.java}, page after ${sec(s.startMillis)} s, ${s.gpuMillis ? `GPU after ${sec(s.gpuMillis)} s` : 'GPU starting'}, ${s.aotCache ? 'with' : 'without'} Leyden AOT cache.`;
+    $('speed').textContent = now.ready && now.millis ? `${frames} pictures a second; one takes ${now.millis.toFixed(1)} ms on ${now.device}, the game ${now.gameMillis.toFixed(1)} ms on the CPU. Glare: ${now.glare}.` : '';
+    frames = 0;
+  } catch { /* the socket tells when the server is gone */ }
+}, 1000);
+// choosing
+const post = path => fetch(`/api/${path}`, {method: 'POST'}), skill = () => document.querySelector('[name=skill]:checked').value;
+function mark() { for (const b of $('levels').children) b.ariaCurrent = String(b.value === news?.level); }
+async function plans() {
+  const all = await (await fetch('/api/plans')).json();
+  $('levels').innerHTML = all.map(p => `<button value="${p.name}"><svg viewBox="${p.left - 60} ${p.top - 60} ${p.width + 120} ${p.height + 120}" aria-hidden="true"><path class="steps" d="${p.steps}"/><path d="${p.walls}"/></svg>${p.name}</button>`).join('');
+  for (const b of $('levels').children) b.onclick = () => { b.blur(); post(`level/${b.value}/${skill()}`); stage.scrollIntoView({block: 'nearest'}); };
+  mark();
+}
+function alone(on) { audio ??= new AudioContext(); audio.resume(); status.alone = on; post(`alone/${on}`); $('alone').ariaPressed = String(on); $('alone').textContent = on ? 'Take over' : 'Let it play'; cover(); }
+$('alone').onclick = e => { e.target.blur(); const on = !status.alone; if (on) pause(); alone(on); if (!on) begin(true); };
+$('looks').onchange = e => { post(`look/${e.target.value}`); e.target.blur(); };
+$('skills').onchange = e => { e.target.blur(); if (news) post(`level/${news.level}/${skill()}`); };
+$('sound').onclick = e => { quiet = !quiet; e.target.textContent = quiet ? 'Sound off' : 'Sound on'; e.target.ariaPressed = String(!quiet); e.target.blur(); };
+$('full').onclick = e => { e.target.blur(); document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen(); };
+$('show').onclick = async e => {
+  const on = $('code').hidden;
+  pause(); e.target.blur();
+  if (on) $('code').textContent = await (await fetch('/api/code')).text();
+  $('code').hidden = !on; $('show').ariaPressed = String(on);
+};
+</script>
+</body>
+</html>

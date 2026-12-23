@@ -1,0 +1,96 @@
+# Inferno4j
+
+An old-school shooter with new light. Every picture is ray traced on the GPU: lamps throw shadows, a fireball lights up the corridor it
+flies through, and light goes around corners. You play it on a web page.
+
+It is all Java, in one process: the rays, the game, the server. [TornadoVM](https://github.com/beehive-lab/TornadoVM) compiles the rays for
+the GPU while the program runs, and a [Quarkus](https://quarkus.io) server puts the game on a page. The 36 levels, with their monsters and
+sounds, are from [Freedoom](https://freedoom.github.io), a free game.
+
+![A walk through a level; lamps and shots light up the rooms](media/inferno4j.gif)
+
+[The video, with sound](media/inferno4j.mp4)
+
+<p><img src="src/main/resources/META-INF/resources/logos/duke.svg" height="44" alt="Java"> &nbsp; <img src="src/main/resources/META-INF/resources/logos/tornadovm.png" height="44" alt="TornadoVM"> &nbsp; <img src="src/main/resources/META-INF/resources/logos/quarkus.svg" height="44" alt="Quarkus"> &nbsp; <img src="src/main/resources/META-INF/resources/logos/jbang.png" height="44" alt="JBang"></p>
+
+## Run it
+
+With [JBang](https://www.jbang.dev), without cloning anything:
+
+```bash
+jbang inferno@mikepapadim/inferno4j
+```
+
+Or from a clone:
+
+```bash
+git clone https://github.com/mikepapadim/inferno4j && cd inferno4j
+jbang inferno
+```
+
+Then open http://localhost:8095. The first start fetches Freedoom, 24 MB, into `~/.cache/inferno4j`, and compiles for the GPU, which can
+take 15 seconds. TornadoVM comes from Maven Central; there is no SDK to install.
+
+You need Linux x86-64, an NVIDIA GPU with 2 GB of free memory and its driver, and the CUDA toolkit 12.6 or newer. JBang fetches JDK 25 if you
+do not have it.
+
+**Mac:** the Metal driver for Apple silicon is included, but nobody has run this on a Mac yet. [MAC_TESTING.md](MAC_TESTING.md) lists what is
+left to test.
+
+`PORT` changes the port, `LEVEL=E2M1` the first level, and `WAD=/path/to/file.wad` plays another file with levels named like that. The server
+listens on localhost only.
+
+### Start faster with Leyden
+
+```bash
+./run.sh
+```
+
+The first run builds the demo and records an [AOT cache](https://openjdk.org/jeps/514). Later runs start from that cache. It needs
+JDK 25 on the `PATH` or in `JAVA_HOME`. `./run.sh --plain` starts without the cache.
+
+| Median of 5 starts, RTX 3070, JDK 25.0.2 | Without | With |
+|---|---:|---:|
+| The page answers | 0.40 s | 0.12 s |
+| The first picture is there | 2.00 s | 1.36 s |
+
+### cuFFTDx in CUDA Tile kernels
+
+Bright things glow. That is a convolution with a picture as large as the screen, done with Fourier transforms. With CUDA 13.5 and NVIDIA's
+MathDx, they run in CUDA Tile kernels that are written in Java and have cuFFTDx linked in. `scripts/install-mathdx.sh` installs both
+under `~/.inferno4j`, about 1 GB, and leaves the CUDA of the system alone. Without them the demo uses cuFFT. The page says which one runs.
+
+## Play
+
+| | |
+|---|---|
+| <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd>, <kbd>Shift</kbd> | move, run |
+| mouse, or <kbd>←</kbd> <kbd>→</kbd> | look |
+| click, or <kbd>Ctrl</kbd> | fire |
+| <kbd>Space</kbd> or <kbd>E</kbd> | open doors, press switches |
+| <kbd>1</kbd> to <kbd>6</kbd> | weapons |
+| <kbd>Esc</kbd> | pause |
+
+Below the picture you choose a level by its plan, how hard it is, and the light: ray traced, the bare rays before cleaning, or flat, one
+brightness for each room. **Let it play** gives the controls to the computer, which is not very good at it. **Show the code** shows the kernels.
+
+## How it works
+
+1. **The rays** are in [`Trace`](src/main/java/demo/app/Trace.java), a kernel in plain Java. For each of 960 x 544 dots, one ray finds what is
+   seen, one looks for a lamp, and one goes off in any direction to fetch the light from there. They walk over a grid of 64 x 64 units.
+2. **The cleaning** is in [`Develop`](src/main/java/demo/app/Develop.java). Three rays leave a picture full of grain. Each dot is found again in
+   the frame before, so that light adds up over time, and is then averaged with others on the same surface.
+3. **The glow** is in [`Glare`](src/main/java/demo/app/Glare.java), once as CUDA Tile kernels and once for cuFFT.
+4. **The plan** in [`Eye`](src/main/java/demo/app/Eye.java) joins all of it. On an RTX 3070 it takes about 5 ms a picture. Only the
+   things that move go to the GPU, and only the finished picture comes back.
+5. **The game** in [`Game`](src/main/java/demo/app/Game.java) and [`Machines`](src/main/java/demo/app/Machines.java) runs on the CPU, 35 times a
+   second: walking, shooting, monsters, doors, lifts. It was written for this demo and is simpler than the engines you may know: there are no
+   saved games and no music, a few special lines do nothing, and monsters do not fight each other.
+
+`./mvnw package` runs the tests: all 36 levels are played at random, cuFFTDx has to give the same picture as cuFFT, and the rays have to meet
+the walls that the bullets of the game meet.
+
+## Licence
+
+[Apache License 2.0](LICENSE). [NOTICE](NOTICE) has the licence of Freedoom and says where the logos are from. This project is not affiliated
+with Freedoom or with any maker of games.

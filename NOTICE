@@ -1,0 +1,63 @@
+Inferno4j
+Copyright 2026 the authors of Inferno4j. Licensed under the Apache License 2.0, see LICENSE.
+
+The code in this repository was written for it. No code of another game or game engine is in it. It reads the WAD file
+format; the numbers of things and lines, the names of pictures and sounds, and how things behave follow from that format.
+
+
+Freedoom
+--------
+The levels, pictures and sounds are those of Freedoom 0.13.0, https://freedoom.github.io. They are not in this repository:
+the program fetches them from Freedoom's own release. The recordings in media/ show and play parts of them. Its licence:
+
+Copyright © 2001-2024
+Contributors to the Freedoom project.  All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+  * Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+  * Redistributions in binary form must reproduce the above copyright
+    notice, this list of conditions and the following disclaimer in the
+    documentation and/or other materials provided with the distribution.
+  * Neither the name of the Freedoom project nor the names of its
+    contributors may be used to endorse or promote products derived from
+    this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS “AS
+IS” AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER
+OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+For a list of contributors to the Freedoom project, see the file
+CREDITS.
+
+
+Logos
+-----
+They stand for the projects this one is built with, and do not mean that those projects endorse it.
+- duke.svg: Duke, the Java mascot, published by Sun Microsystems under the New BSD licence, https://openjdk.org/projects/duke
+- jbang.png: from JBang, MIT licence, https://github.com/jbangdev/jbang
+- tornadovm.png: from TornadoVM, Apache License 2.0, https://github.com/beehive-lab/TornadoVM
+- quarkus.svg: the logo of Quarkus, https://quarkus.io/brand
+
+
+NVIDIA
+------
+Nothing of NVIDIA is in this repository. The CUDA toolkit has to be installed. scripts/install-mathdx.sh is optional and
+fetches MathDx and a toolkit from NVIDIA, under NVIDIA's licences, which whoever runs it accepts.
+
+
+Trademarks
+----------
+All names belong to their owners. Java is a trademark of Oracle, Quarkus of Red Hat or its successors, NVIDIA and CUDA of
+NVIDIA. DOOM is a registered trademark of id Software LLC. This project is not affiliated with or endorsed by any of them.

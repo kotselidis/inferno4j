@@ -1,0 +1,122 @@
+package demo.app;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.util.List;
+import java.util.Random;
+
+import javax.imageio.ImageIO;
+
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import uk.ac.manchester.tornado.api.types.arrays.FloatArray;
+
+/** The kernels on the GPU. */
+class EyeTest {
+
+    private static Wad wad;
+
+    @BeforeAll
+    static void read() throws Exception {
+        wad = new Wad(Data.freedoom(_ -> { }));
+    }
+
+    /** The same fixed scene with one kind of transform. */
+    private static int[] draw(Eye.Fourier fourier, int look, int frames, String save) throws Exception {
+        var level = new Level(wad, "E1M2");
+        var game = new Game(level, 1);
+        var scene = new Scene(wad, level, game);
+        try (var eye = new Eye(scene.world, fourier)) {
+            for (int i = 0; i < frames; i++) {
+                scene.show(game, 1, eye, i, look);
+                eye.look();
+            }
+            int[] picture = eye.picture.toHeapArray();
+            if (save != null) {
+                var image = new BufferedImage(Eye.WIDTH, Eye.HEIGHT, BufferedImage.TYPE_INT_BGR);
+                image.getRaster().setDataElements(0, 0, Eye.WIDTH, Eye.HEIGHT, picture);
+                ImageIO.write(image, "png", new File("target/" + save + ".png"));
+            }
+            return picture;
+        }
+    }
+
+    private static double difference(int[] a, int[] b) {
+        long sum = 0;
+        for (int i = 0; i < a.length; i++) {
+            for (int shift = 0; shift < 24; shift += 8) {
+                sum += Math.abs((a[i] >> shift & 0xff) - (b[i] >> shift & 0xff));
+            }
+        }
+        return sum / (3.0 * a.length);
+    }
+
+    @Test
+    void cuFFTDxAndCuFFTGiveTheSamePicture() throws Exception {
+        Assumptions.assumeTrue(Eye.tools(), "needs scripts/install-mathdx.sh");
+        var tiles = draw(Eye.Fourier.TILES, Develop.CLEAN, 8, "tiles");
+        var library = draw(Eye.Fourier.LIBRARY, Develop.CLEAN, 8, null);
+        assertTrue(difference(tiles, library) < 0.05, "difference " + difference(tiles, library));
+        assertTrue(difference(tiles, draw(Eye.Fourier.NONE, Develop.CLEAN, 8, null)) > 0.2, "there is a glare");
+    }
+
+    @Test
+    void cleaningRemovesTheGrain() throws Exception {
+        var truth = draw(Eye.Fourier.LIBRARY, Develop.CLEAN, 60, null);
+        double clean = difference(truth, draw(Eye.Fourier.LIBRARY, Develop.CLEAN, 6, null));
+        double grainy = difference(truth, draw(Eye.Fourier.LIBRARY, Develop.GRAINY, 6, "grainy"));
+        draw(Eye.Fourier.LIBRARY, Develop.CLASSIC, 2, "classic");
+        assertTrue(clean < grainy / 3, clean + " against " + grainy);
+    }
+
+    @Test
+    void aViewFromOutsideTheLevelDoesNoHarm() throws Exception {
+        var level = new Level(wad, "E1M1");
+        var game = new Game(level, 1);
+        var scene = new Scene(wad, level, game);
+        try (var eye = new Eye(scene.world, Eye.Fourier.NONE)) {
+            for (float far : new float[] {-1e5f, 1e5f, 0}) {
+                scene.show(game, 1, eye, 0, Develop.CLEAN);
+                eye.view.set(Trace.X, far);
+                eye.view.set(Trace.Y, -far);
+                eye.look();
+            }
+            assertEquals(0xff, eye.picture.get(0) >>> 24);
+        }
+    }
+
+    /** The rays of the GPU kernel, run as plain Java, against the bullets of the game, which are written on their own. */
+    @Test
+    void raysAndBulletsMeetTheSameWalls() {
+        var level = new Level(wad, "E1M1");
+        var game = new Game(level, 1);
+        var scene = new Scene(wad, level, game);
+        var view = new FloatArray(Trace.VIEW);
+        view.set(Trace.MAP_LEFT, level.left);
+        view.set(Trace.MAP_BOTTOM, level.bottom);
+        scene.world.gather(List.of());
+        scene.world.moveSectors();
+        scene.world.moveWalls(0);
+        var world = scene.world;
+        var hit = new FloatArray(Trace.HIT);
+        var random = new Random(5);
+        int walls = 0;
+        for (int i = 0; i < 2000; i++) {
+            float angle = random.nextFloat() * 6.28f;
+            float x = game.player.x;
+            float y = game.player.y;
+            float z = game.player.z + 41;
+            Trace.ray(world.map, world.walls, world.sectors, world.texels, world.things, world.crowd, view, hit, 0, x, y, z, (float) Math.cos(angle), (float) Math.sin(angle), 0, 1e5f);
+            float bullet = game.wallAhead(angle, 0);
+            if (hit.get(Trace.T) < 3e4f && Math.abs(hit.get(Trace.NZ)) < 0.5f) {
+                assertTrue(hit.get(Trace.T) <= bullet + 0.5f, "a grille may stop light, but nothing lets it through: " + hit.get(Trace.T) + " " + bullet);
+                walls += Math.abs(hit.get(Trace.T) - bullet) < 0.5f ? 1 : 0;
+            }
+        }
+        assertTrue(walls > 1800, walls + " of 2000");
+    }
+}
