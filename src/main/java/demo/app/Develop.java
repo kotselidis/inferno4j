@@ -210,9 +210,10 @@ final class Develop {
         float s2 = share(shares, 2 * size + at, columns, right, below);
         float s3 = share(shares, 3 * size + at, columns, right, below);
         float s4 = share(shares, 4 * size + at, columns, right, below);
+        float brighter = share(shares, 5 * size + at, columns, right, below);
         int dot = 4 * (context.globalIdy * width + context.globalIdx);
         for (int i = 0; i < 3; i++) {
-            to.set(dot + i, s0 * l0.get(dot + i) + s1 * l1.get(dot + i) + s2 * l2.get(dot + i) + s3 * l3.get(dot + i) + s4 * l4.get(dot + i));
+            to.set(dot + i, brighter * (s0 * l0.get(dot + i) + s1 * l1.get(dot + i) + s2 * l2.get(dot + i) + s3 * l3.get(dot + i) + s4 * l4.get(dot + i)));
         }
     }
     // end::mix[]

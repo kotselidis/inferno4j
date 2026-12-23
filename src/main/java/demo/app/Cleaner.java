@@ -30,11 +30,11 @@ final class Cleaner extends Module {
     private final Conv2d wide1 = child(new Conv2d(64, 64, 3, 1, 1, 4));
     private final Conv2d wide2 = child(new Conv2d(64, 64, 3, 1, 1, 5));
     private final Conv2d join = child(new Conv2d(64 + 48, 48, 3, 1, 1, 6));
-    private final Conv2d out = child(new Conv2d(48, 4 * Develop.LEVELS, 3, 1, 1, 7));
+    private final Conv2d out = child(new Conv2d(48, 4 * (Develop.LEVELS + 1), 3, 1, 1, 7));
 
     /**
      * @param features pictures x 14 x rows x columns, one for each cell of 4 x 4 dots
-     * @return pictures x 5 x 2 rows x 2 columns: how much of each level, together 1
+     * @return pictures x 6 x 2 rows x 2 columns: how much of each level, together 1, and then by how much to make all of it brighter
      */
     @Override
     public Tensor forward(Tensor features) {
@@ -45,8 +45,10 @@ final class Cleaner extends Module {
         y = y.add(wide2.forward(y).silu());
         y = F.interpolate(y, x.dim(2), x.dim(3), false, false);
         y = join.forward(Tensor.cat(1, y, x)).silu();
-        Tensor shares = F.depthToSpace(out.forward(y), 2, "DCR").clamp(-12, 12).exp();
-        return shares.div(shares.sum(1, true));
+        Tensor said = F.depthToSpace(out.forward(y), 2, "DCR");
+        Tensor shares = said.narrow(1, 0, Develop.LEVELS).clamp(-12, 12).exp();
+        Tensor brighter = said.narrow(1, Develop.LEVELS, 1).clamp(-1, 1).exp();
+        return Tensor.cat(1, shares.div(shares.sum(1, true)), brighter);
     }
     // end::network[]
 

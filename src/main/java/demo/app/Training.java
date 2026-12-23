@@ -95,7 +95,9 @@ final class Training {
     }
 
     private static Tensor mix(Tensor shares, Tensor levels) {
-        return F.interpolate(shares, SIDE, SIDE, true, false).unsqueeze(2).mul(levels).sum(1, false);
+        Tensor all = F.interpolate(shares, SIDE, SIDE, true, false);
+        Tensor light = all.narrow(1, 0, Develop.LEVELS).unsqueeze(2).mul(levels).sum(1, false);
+        return light.mul(all.narrow(1, Develop.LEVELS, 1));
     }
 
     /** About what a screen shows of it. */

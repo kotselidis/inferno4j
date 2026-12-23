@@ -45,7 +45,7 @@ final class Eye implements AutoCloseable {
     /** For the training: the light after each round of smoothing. */
     final FloatArray[] levels = new FloatArray[Develop.LEVELS];
     final FloatArray features = new FloatArray(Develop.FEATURES * DOTS / (Develop.CELL * Develop.CELL));
-    private final FloatArray shares = new FloatArray(Develop.LEVELS * DOTS / 4);
+    private final FloatArray shares = new FloatArray((Develop.LEVELS + 1) * DOTS / 4);
     boolean keep; // whether the levels come back from the GPU
     private boolean mixed;
 
@@ -185,7 +185,7 @@ final class Eye implements AutoCloseable {
 
     private void smoothest() {
         for (int i = 0; i < shares.getSize(); i++) {
-            shares.set(i, i < shares.getSize() / Develop.LEVELS * (Develop.LEVELS - 1) ? 0 : 1);
+            shares.set(i, i < DOTS / 4 * (Develop.LEVELS - 1) ? 0 : 1);
         }
     }
 
