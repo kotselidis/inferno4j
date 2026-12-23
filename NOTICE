@@ -8,7 +8,8 @@ format; the numbers of things and lines, the names of pictures and sounds, and h
 Freedoom
 --------
 The levels, pictures and sounds are those of Freedoom 0.13.0, https://freedoom.github.io. They are not in this repository:
-the program fetches them from Freedoom's own release. The recordings in media/ show and play parts of them. Its licence:
+the program fetches them from Freedoom's own release. The recordings in media/ show and play parts of them, and the network
+in src/main/resources/cleaner.safetensors was trained on pictures of its levels. Its licence:
 
 Copyright © 2001-2024
 Contributors to the Freedoom project.  All rights reserved.
@@ -47,6 +48,7 @@ Logos
 They stand for the projects this one is built with, and do not mean that those projects endorse it.
 - duke.svg: Duke, the Java mascot, published by Sun Microsystems under the New BSD licence, https://openjdk.org/projects/duke
 - jbang.png: from JBang, MIT licence, https://github.com/jbangdev/jbang
+- jitnn.svg: from jitNN, https://github.com/beestream-ai/jitNN
 - tornadovm.png: from TornadoVM, Apache License 2.0, https://github.com/beehive-lab/TornadoVM
 - quarkus.svg: the logo of Quarkus, https://quarkus.io/brand
 

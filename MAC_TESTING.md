@@ -17,7 +17,7 @@ unset TORNADOVM_HOME
 - [ ] **1. Metal is picked.** `./run.sh --plain` ends with `the GPU answers after ... ms` and names the Apple GPU. If it reports an error, stop
       here and report it. Ctrl+C stops the server.
 - [ ] **2. It works.** Open http://localhost:8095 and play the first level. Lamps throw shadows, doors open, monsters shoot back. Try each
-      choice under "Light". Black squares, or a picture that stays grainy with "Ray traced", are a failure.
+      choice under "Light"; if "Cleaned by a network" is missing, the log says why. Black squares, or a picture that stays grainy with one of the first two, are a failure.
 - [ ] **3. The tests pass.** `./mvnw package`. The one for cuFFTDx is skipped; those that use cuFFT will fail and need another way there.
 - [ ] **4. JBang works.** `jbang inferno`, then step 2 again.
 - [ ] **5. Leyden works.** `./run.sh --rebuild` prints `Recording the AOT cache, once`, then starts. Stop it and run `./run.sh`: it starts without
