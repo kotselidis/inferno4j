@@ -173,7 +173,7 @@ public class Arcade {
             }
             scene.show(game, moves ? 1 - Math.clamp((due - start) / (float) TIC, 0, 1) : 1, eye, frame++, look);
             long shown = System.nanoTime();
-            eye.look();
+            eye.look(null);
             long seen = System.nanoTime();
             gameMillis += ((shown - start) / 1e6 - gameMillis) * 0.05;
             millis += ((seen - shown) / 1e6 - millis) * 0.05;

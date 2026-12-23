@@ -33,7 +33,7 @@ class EyeTest {
         try (var eye = new Eye(scene.world, fourier)) {
             for (int i = 0; i < frames; i++) {
                 scene.show(game, 1, eye, i, look);
-                eye.look();
+                eye.look(null);
             }
             int[] picture = eye.picture.toHeapArray();
             if (save != null) {
@@ -83,7 +83,7 @@ class EyeTest {
                 scene.show(game, 1, eye, 0, Develop.CLEAN);
                 eye.view.set(Trace.X, far);
                 eye.view.set(Trace.Y, -far);
-                eye.look();
+                eye.look(null);
             }
             assertEquals(0xff, eye.picture.get(0) >>> 24);
         }

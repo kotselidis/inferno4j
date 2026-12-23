@@ -10,6 +10,7 @@
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <quarkus.version>4.0.1</quarkus.version>
+        <jitnn.version>0.3.0</jitnn.version>
         <tornadovm.version>8.3.1-jdk22plus</tornadovm.version>
     </properties>
 
@@ -60,6 +61,27 @@
             <version>${tornadovm.version}</version>
         </dependency>
         <dependency>
+            <groupId>io.github.beehive-lab</groupId>
+            <artifactId>tornado-cublas</artifactId>
+            <version>${tornadovm.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.github.beehive-lab</groupId>
+            <artifactId>tornado-cudnn</artifactId>
+            <version>${tornadovm.version}</version>
+        </dependency>
+        <!-- jitNN refers to it when it runs on Metal -->
+        <dependency>
+            <groupId>io.github.beehive-lab</groupId>
+            <artifactId>tornado-mlx</artifactId>
+            <version>${tornadovm.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.beestream</groupId>
+            <artifactId>jitnn-nn</artifactId>
+            <version>${jitnn.version}</version>
+        </dependency>
+        <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <scope>test</scope>
@@ -78,6 +100,7 @@
                 <includes>
                     <include>Eye.java</include>
                     <include>Glare.java</include>
+                    <include>Cleaner.java</include>
                     <include>Develop.java</include>
                 </includes>
             </resource>

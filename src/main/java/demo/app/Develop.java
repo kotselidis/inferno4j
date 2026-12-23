@@ -16,6 +16,7 @@ final class Develop {
     static final int LOOK = 16; // one of these:
     static final int CLEAN = 0;
     static final int GRAINY = 1; // the rays of this frame only
+    static final int NETWORK = 3; // cleaned by the network
     static final int CLASSIC = 2; // no rays for light, but that of the sector, darker far away
 
     private Develop() {
@@ -119,6 +120,105 @@ final class Develop {
         to.set(4 * dot + 1, g / sum);
         to.set(4 * dot + 2, b / sum);
         to.set(4 * dot + 3, seen);
+    }
+
+    static final int CELL = 4; // dots, for the network
+    static final int LEVELS = 5; // pictures: as it is, and after each round of smoothing
+    static final int FEATURES = 14; // numbers that the network gets of each cell
+
+    /** What the network looks at, for each cell of 4 x 4 dots: how bright each level is, how they differ, and where edges are. */
+    static void summary(KernelContext context, FloatArray hit, FloatArray l0, FloatArray l1, FloatArray l2, FloatArray l3, FloatArray l4, FloatArray features, int width, int height) {
+        int columns = width / CELL;
+        int cells = columns * (height / CELL);
+        int cell = context.globalIdy * columns + context.globalIdx;
+        int middle = 2 * Trace.HIT * ((context.globalIdy * CELL + 2) * width + context.globalIdx * CELL + 2);
+        float t = hit.get(middle + Trace.T);
+        float b0 = 0;
+        float b1 = 0;
+        float b2 = 0;
+        float b3 = 0;
+        float b4 = 0;
+        float d0 = 0;
+        float d1 = 0;
+        float d2 = 0;
+        float d3 = 0;
+        float squares = 0;
+        float seen = 0;
+        float edges = 0;
+        float steps = 0;
+        for (int j = 0; j < CELL; j++) {
+            for (int i = 0; i < CELL; i++) {
+                int dot = (context.globalIdy * CELL + j) * width + context.globalIdx * CELL + i;
+                float v0 = level(l0, dot);
+                float v1 = level(l1, dot);
+                float v2 = level(l2, dot);
+                float v3 = level(l3, dot);
+                float v4 = level(l4, dot);
+                b0 += v0;
+                b1 += v1;
+                b2 += v2;
+                b3 += v3;
+                b4 += v4;
+                squares += v0 * v0;
+                d0 += TornadoMath.abs(v0 - v1);
+                d1 += TornadoMath.abs(v1 - v2);
+                d2 += TornadoMath.abs(v2 - v3);
+                d3 += TornadoMath.abs(v3 - v4);
+                seen += l0.get(4 * dot + 3);
+                int its = 2 * Trace.HIT * dot;
+                float alike = hit.get(its + Trace.NX) * hit.get(middle + Trace.NX) + hit.get(its + Trace.NY) * hit.get(middle + Trace.NY) + hit.get(its + Trace.NZ) * hit.get(middle + Trace.NZ);
+                edges += 1 - alike;
+                steps += TornadoMath.min(TornadoMath.abs(hit.get(its + Trace.T) - t) / (0.05f * t + 1), 1);
+            }
+        }
+        float part = 1f / (CELL * CELL);
+        features.set(cell, b0 * part);
+        features.set(cells + cell, b1 * part);
+        features.set(2 * cells + cell, b2 * part);
+        features.set(3 * cells + cell, b3 * part);
+        features.set(4 * cells + cell, b4 * part);
+        features.set(5 * cells + cell, 4 * d0 * part);
+        features.set(6 * cells + cell, 4 * d1 * part);
+        features.set(7 * cells + cell, 4 * d2 * part);
+        features.set(8 * cells + cell, 4 * d3 * part);
+        features.set(9 * cells + cell, 4 * TornadoMath.sqrt(TornadoMath.max(squares * part - b0 * part * b0 * part, 0)));
+        features.set(10 * cells + cell, 1 / TornadoMath.sqrt(TornadoMath.max(seen * part, 1)));
+        features.set(11 * cells + cell, edges * part);
+        features.set(12 * cells + cell, steps * part);
+        features.set(13 * cells + cell, TornadoMath.min(t / 2000, 2));
+    }
+
+    private static float level(FloatArray light, int dot) {
+        float sum = light.get(4 * dot) + light.get(4 * dot + 1) + light.get(4 * dot + 2);
+        return sum / (sum + 1);
+    }
+
+    // tag::mix[]
+    /** Mixes the levels as the network says. It has said so for every second dot; between them the shares go over into each other. */
+    static void mix(KernelContext context, FloatArray l0, FloatArray l1, FloatArray l2, FloatArray l3, FloatArray l4, FloatArray shares, FloatArray to, int width, int height) {
+        int columns = width / 2;
+        int rows = height / 2;
+        float x = TornadoMath.clamp((context.globalIdx + 0.5f) / 2 - 0.5f, 0, columns - 1.001f);
+        float y = TornadoMath.clamp((context.globalIdy + 0.5f) / 2 - 0.5f, 0, rows - 1.001f);
+        int left = (int) x;
+        int at = (int) y * columns + left;
+        float right = x - left;
+        float below = y - (int) y;
+        int size = columns * rows;
+        float s0 = share(shares, at, columns, right, below);
+        float s1 = share(shares, size + at, columns, right, below);
+        float s2 = share(shares, 2 * size + at, columns, right, below);
+        float s3 = share(shares, 3 * size + at, columns, right, below);
+        float s4 = share(shares, 4 * size + at, columns, right, below);
+        int dot = 4 * (context.globalIdy * width + context.globalIdx);
+        for (int i = 0; i < 3; i++) {
+            to.set(dot + i, s0 * l0.get(dot + i) + s1 * l1.get(dot + i) + s2 * l2.get(dot + i) + s3 * l3.get(dot + i) + s4 * l4.get(dot + i));
+        }
+    }
+    // end::mix[]
+
+    private static float share(FloatArray shares, int at, int columns, float right, float below) {
+        return (1 - below) * ((1 - right) * shares.get(at) + right * shares.get(at + 1)) + below * ((1 - right) * shares.get(at + columns) + right * shares.get(at + columns + 1));
     }
 
     /** Light on a surface of some colour, and what glows by itself. */

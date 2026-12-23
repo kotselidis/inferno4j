@@ -42,6 +42,12 @@ final class Eye implements AutoCloseable {
     final IntArray picture = new IntArray(DOTS);
     private final FloatArray before = new FloatArray(Trace.VIEW);
     private final TornadoExecutionPlan plan;
+    /** For the training: the light after each round of smoothing. */
+    final FloatArray[] levels = new FloatArray[Develop.LEVELS];
+    final FloatArray features = new FloatArray(Develop.FEATURES * DOTS / (Develop.CELL * Develop.CELL));
+    private final FloatArray shares = new FloatArray(Develop.LEVELS * DOTS / 4);
+    boolean keep; // whether the levels come back from the GPU
+    private boolean mixed;
 
     /** The best that works on this computer. */
     static Eye open(Scene scene, Game game) {
@@ -51,7 +57,7 @@ final class Eye implements AutoCloseable {
             try {
                 eye = new Eye(scene.world, way);
                 scene.show(game, 1, eye, 0, Develop.CLEAN);
-                eye.look();
+                eye.look(null);
                 return eye;
             } catch (RuntimeException | Error e) {
                 if (eye != null) {
@@ -89,7 +95,7 @@ final class Eye implements AutoCloseable {
         var fallen = new FloatArray(4 * DOTS);
         var past = new FloatArray(4 * DOTS);
         var depth = new FloatArray(DOTS);
-        var now = new FloatArray(4 * DOTS);
+        var light = new FloatArray(4 * DOTS);
         var a = new FloatArray(4 * DOTS);
         var redGreen = new FloatArray(2 * Glare.SIZE);
         var blue = new FloatArray(2 * Glare.SIZE);
@@ -99,30 +105,55 @@ final class Eye implements AutoCloseable {
         view.set(Trace.COS, 1);
         before.set(Trace.LENS, 1);
         before.set(Trace.COS, 1);
+        for (int i = 0; i < levels.length; i++) {
+            levels[i] = new FloatArray(4 * DOTS);
+        }
+        var l0 = levels[0];
+        var l1 = levels[1];
+        var l2 = levels[2];
+        var l3 = levels[3];
+        var l4 = levels[4];
+        smoothest();
         var context = new KernelContext();
         var grids = new GridScheduler();
         // tag::plan[]
-        var graph = new TaskGraph("inferno")
-                .transferToDevice(DataTransferMode.FIRST_EXECUTION, world.walls, world.texels, hit, fallen, past, depth, now, a, redGreen, blue, spectrum, bells)
+        var rays = new TaskGraph("rays")
+                .transferToDevice(DataTransferMode.FIRST_EXECUTION, world.walls, world.texels, hit, fallen, past, depth, l0, l1, l2, l3, l4)
                 .transferToDevice(DataTransferMode.EVERY_EXECUTION, world.map, world.sectors, world.things, world.crowd, lights, view, before)
                 .task("light", Trace::light, context, world.map, world.walls, world.sectors, world.texels, world.things, world.crowd, lights, view, hit, fallen, WIDTH, HEIGHT)
-                .task("steady", Develop::steady, context, view, before, hit, fallen, past, depth, now, WIDTH, HEIGHT)
-                .task("remember", Develop::remember, context, hit, now, past, depth)
-                .task("smooth1", Develop::smooth, context, hit, now, a, 1, WIDTH, HEIGHT)
-                .task("smooth2", Develop::smooth, context, hit, a, now, 2, WIDTH, HEIGHT)
-                .task("smooth3", Develop::smooth, context, hit, now, a, 4, WIDTH, HEIGHT)
-                .task("smooth4", Develop::smooth, context, hit, a, now, 8, WIDTH, HEIGHT)
-                .task("colour", Develop::colour, context, view, hit, now, fallen, a)
+                .task("steady", Develop::steady, context, view, before, hit, fallen, past, depth, l0, WIDTH, HEIGHT)
+                .task("remember", Develop::remember, context, hit, l0, past, depth)
+                .task("smooth1", Develop::smooth, context, hit, l0, l1, 1, WIDTH, HEIGHT)
+                .task("smooth2", Develop::smooth, context, hit, l1, l2, 2, WIDTH, HEIGHT)
+                .task("smooth3", Develop::smooth, context, hit, l2, l3, 4, WIDTH, HEIGHT)
+                .task("smooth4", Develop::smooth, context, hit, l3, l4, 8, WIDTH, HEIGHT)
+                .task("summary", Develop::summary, context, hit, l0, l1, l2, l3, l4, features, WIDTH, HEIGHT)
+                .transferToHost(DataTransferMode.UNDER_DEMAND, l0, l1, l2, l3, l4)
+                .transferToHost(DataTransferMode.EVERY_EXECUTION, features)
+                .persistOnDevice(hit, fallen, view, l0, l1, l2, l3, l4);
+        // here the network, in jitNN, turns the features into shares
+        var graph = new TaskGraph("print")
+                .consumeFromDevice("rays", hit, fallen, view, l0, l1, l2, l3, l4)
+                .transferToDevice(DataTransferMode.FIRST_EXECUTION, a, light, redGreen, blue, spectrum, bells)
+                .transferToDevice(DataTransferMode.EVERY_EXECUTION, shares)
+                .task("mix", Develop::mix, context, l0, l1, l2, l3, l4, shares, light, WIDTH, HEIGHT)
+                .task("colour", Develop::colour, context, view, hit, light, fallen, a)
                 .task("load", Glare::load, context, a, redGreen, blue, WIDTH, HEIGHT);
         // end::plan[]
-        for (String task : new String[] {"light", "steady", "smooth1", "smooth2", "smooth3", "smooth4", "print"}) {
+        for (String task : new String[] {"light", "steady", "smooth1", "smooth2", "smooth3", "smooth4"}) {
             var grid = new WorkerGrid2D(WIDTH, HEIGHT);
             grid.setLocalWork(8, 8, 1);
-            grids.addWorkerGrid("inferno." + task, grid);
+            grids.addWorkerGrid("rays." + task, grid);
         }
-        grids.addWorkerGrid("inferno.remember", new WorkerGrid1D(DOTS));
-        grids.addWorkerGrid("inferno.colour", new WorkerGrid1D(DOTS));
-        grids.addWorkerGrid("inferno.load", new WorkerGrid2D(Glare.COLUMNS, Glare.ROWS));
+        for (String task : new String[] {"mix", "print"}) {
+            var grid = new WorkerGrid2D(WIDTH, HEIGHT);
+            grid.setLocalWork(8, 8, 1);
+            grids.addWorkerGrid("print." + task, grid);
+        }
+        grids.addWorkerGrid("rays.summary", new WorkerGrid2D(WIDTH / Develop.CELL, HEIGHT / Develop.CELL));
+        grids.addWorkerGrid("rays.remember", new WorkerGrid1D(DOTS));
+        grids.addWorkerGrid("print.colour", new WorkerGrid1D(DOTS));
+        grids.addWorkerGrid("print.load", new WorkerGrid2D(Glare.COLUMNS, Glare.ROWS));
         int number = 0;
         for (var mesh : new FloatArray[] {redGreen, blue}) {
             number++;
@@ -131,19 +162,19 @@ final class Eye implements AutoCloseable {
                 graph.task("rowsForward" + number, Glare::rowsForward, tiles, mesh, spectrum)
                         .task("columns" + number, Glare::columns, tiles, spectrum, bells)
                         .task("rowsInverse" + number, Glare::rowsInverse, tiles, spectrum, mesh);
-                grids.addWorkerGrid("inferno.rowsForward" + number, blocks(Glare.ROW_BLOCKS));
-                grids.addWorkerGrid("inferno.columns" + number, blocks(Glare.COLUMN_BLOCKS));
-                grids.addWorkerGrid("inferno.rowsInverse" + number, blocks(Glare.ROW_BLOCKS));
+                grids.addWorkerGrid("print.rowsForward" + number, blocks(Glare.ROW_BLOCKS));
+                grids.addWorkerGrid("print.columns" + number, blocks(Glare.COLUMN_BLOCKS));
+                grids.addWorkerGrid("print.rowsInverse" + number, blocks(Glare.ROW_BLOCKS));
             } else if (fourier == Fourier.LIBRARY) {
                 graph.libraryTask("forward" + number, CuFft::cufftForward2dC2C, mesh, spectrum, Glare.ROWS, Glare.COLUMNS)
                         .task("multiply" + number, Glare::multiply, context, spectrum, bells)
                         .libraryTask("inverse" + number, CuFft::cufftInverse2dC2C, spectrum, mesh, Glare.ROWS, Glare.COLUMNS);
-                grids.addWorkerGrid("inferno.multiply" + number, new WorkerGrid1D(Glare.SIZE));
+                grids.addWorkerGrid("print.multiply" + number, new WorkerGrid1D(Glare.SIZE));
             }
         }
         graph.task("print", Develop::print, context, view, a, redGreen, blue, picture, WIDTH, HEIGHT)
                 .transferToHost(DataTransferMode.EVERY_EXECUTION, picture);
-        plan = new TornadoExecutionPlan(graph.snapshot()).withGridScheduler(grids);
+        plan = new TornadoExecutionPlan(rays.snapshot(), graph.snapshot()).withGridScheduler(grids);
     }
 
     private static WorkerGrid blocks(int count) {
@@ -152,8 +183,25 @@ final class Eye implements AutoCloseable {
         return grid;
     }
 
-    void look() {
-        plan.execute();
+    private void smoothest() {
+        for (int i = 0; i < shares.getSize(); i++) {
+            shares.set(i, i < shares.getSize() / Develop.LEVELS * (Develop.LEVELS - 1) ? 0 : 1);
+        }
+    }
+
+    /** @param cleaner says how to mix the levels; null for the smoothest everywhere */
+    void look(Cleaner cleaner) {
+        var seen = plan.withGraph(0).execute();
+        if (keep) {
+            seen.transferToHost(levels);
+        }
+        if (cleaner != null) {
+            cleaner.look(features, shares);
+        } else if (mixed) {
+            smoothest();
+        }
+        mixed = cleaner != null;
+        plan.withGraph(1).execute();
         for (int i = 0; i < Trace.VIEW; i++) {
             before.set(i, view.get(i));
         }
