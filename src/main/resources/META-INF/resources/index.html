@@ -80,7 +80,7 @@ footer img { height: 30px; } footer p { margin: 0; font-size: 13px; flex-basis: 
 </div>
 <div id="choose">
   <fieldset id="looks"><legend>Light</legend>
-    <label><input type="radio" name="look" value="0" checked>Ray traced</label><label id="network" title="Also ray traced; a neural network says how to clean the picture"><input type="radio" name="look" value="3">Cleaned by a network</label><label><input type="radio" name="look" value="1">Rays before cleaning</label><label><input type="radio" name="look" value="2">Flat</label></fieldset>
+    <label id="network"><input type="radio" name="look" value="3" checked>Cleaned by a network</label><label><input type="radio" name="look" value="0">Cleaned by a filter</label><label><input type="radio" name="look" value="1">Not cleaned</label><label><input type="radio" name="look" value="2">Flat, no rays</label></fieldset>
   <fieldset id="skills"><legend>Difficulty</legend>
     <label><input type="radio" name="skill" value="0">Easy</label><label><input type="radio" name="skill" value="1" checked>Medium</label><label><input type="radio" name="skill" value="2">Hard</label></fieldset>
 </div>
@@ -236,7 +236,7 @@ setInterval(async () => {
     const [s, now] = await Promise.all(['server', 'status'].map(async p => (await fetch(`/api/${p}`)).json())), sec = ms => (ms / 1000).toFixed(2);
     const changed = JSON.stringify([status.ready, status.doing, status.problem, status.alone]) !== JSON.stringify([now.ready, now.doing, now.problem, now.alone]);
     status = now;
-    $('network').hidden = now.ready && !now.network;
+    $('network').style.display = now.ready && !now.network ? 'none' : '';
     if (changed) { cover(); $('alone').ariaPressed = String(now.alone); $('alone').textContent = now.alone ? 'Take over' : 'Let it play'; }
     if (now.ready && !$('levels').childElementCount) await plans();
     if (now.ready) for (const name of ['look', 'skill']) document.querySelector(`[name=${name}][value="${now[name]}"]`).checked = true;

@@ -61,7 +61,7 @@ public class Arcade {
     private boolean playing;
     private String wanted;
     private volatile int skill = 1;
-    private volatile int look = Develop.CLEAN;
+    private volatile int look = Develop.NETWORK;
     private volatile boolean alone;
 
     @ConfigProperty(name = "wad")
@@ -117,6 +117,9 @@ public class Arcade {
         doing("Compiling for the GPU. The first time takes a while");
         String name = levels.contains(first) ? first : levels.getFirst();
         cleaner = cleaner();
+        if (cleaner == null) {
+            look = Develop.CLEAN;
+        }
         Game last = null;
         while (open) {
             var level = new Level(wad, name);
@@ -289,7 +292,7 @@ public class Arcade {
     }
 
     void look(int look) {
-        if (look >= Develop.CLEAN && look <= Develop.NETWORK) {
+        if (look >= Develop.CLEAN && look <= (status.network ? Develop.NETWORK : Develop.CLASSIC)) {
             this.look = look;
         }
     }
