@@ -46,7 +46,8 @@ final class Eye implements AutoCloseable {
     final FloatArray[] levels = new FloatArray[Develop.LEVELS];
     final FloatArray features = new FloatArray(Develop.FEATURES * DOTS / (Develop.CELL * Develop.CELL));
     private final FloatArray shares = new FloatArray((Develop.LEVELS + 1) * DOTS / 4);
-    boolean keep; // whether the levels come back from the GPU
+    private final FloatArray light = new FloatArray(4 * DOTS);
+    boolean keep; // whether the levels and the light come back from the GPU
     private boolean mixed;
 
     /** The best that works on this computer. */
@@ -95,7 +96,6 @@ final class Eye implements AutoCloseable {
         var fallen = new FloatArray(4 * DOTS);
         var past = new FloatArray(4 * DOTS);
         var depth = new FloatArray(DOTS);
-        var light = new FloatArray(4 * DOTS);
         var a = new FloatArray(4 * DOTS);
         var redGreen = new FloatArray(2 * Glare.SIZE);
         var blue = new FloatArray(2 * Glare.SIZE);
@@ -173,7 +173,8 @@ final class Eye implements AutoCloseable {
             }
         }
         graph.task("print", Develop::print, context, view, a, redGreen, blue, picture, WIDTH, HEIGHT)
-                .transferToHost(DataTransferMode.EVERY_EXECUTION, picture);
+                .transferToHost(DataTransferMode.EVERY_EXECUTION, picture)
+                .transferToHost(DataTransferMode.UNDER_DEMAND, light);
         plan = new TornadoExecutionPlan(rays.snapshot(), graph.snapshot()).withGridScheduler(grids);
     }
 
@@ -201,10 +202,18 @@ final class Eye implements AutoCloseable {
             smoothest();
         }
         mixed = cleaner != null;
-        plan.withGraph(1).execute();
+        var printed = plan.withGraph(1).execute();
+        if (keep) {
+            printed.transferToHost(light);
+        }
         for (int i = 0; i < Trace.VIEW; i++) {
             before.set(i, view.get(i));
         }
+    }
+
+    /** For the tests: the light as it was mixed, if it was kept. */
+    float[] light() {
+        return light.toHeapArray();
     }
 
     String device() {

@@ -1,5 +1,6 @@
 package demo.app;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Path;
@@ -8,6 +9,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+import ai.beestream.jitnn.Backend;
+import ai.beestream.jitnn.JitnnRuntime;
 import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -26,7 +29,7 @@ public class Arcade {
     private static final long FRAME = 1_000_000_000L / 60; // ns
     private static final long TIC = 1_000_000_000L / Game.TICS;
 
-    public record Status(boolean ready, String problem, String doing, String device, String glare, double millis, double gameMillis, List<String> levels, int skill, int look, boolean alone) {
+    public record Status(boolean ready, String problem, String doing, String device, String glare, double millis, double gameMillis, List<String> levels, int skill, int look, boolean network, boolean alone) {
     }
 
     /** Beside the picture: all that the page draws or plays itself. */
@@ -43,10 +46,11 @@ public class Arcade {
     }
 
     private final CopyOnWriteArrayList<Page> pages = new CopyOnWriteArrayList<>();
-    private volatile Status status = new Status(false, "", "Starting", "", "", 0, 0, List.of(), 1, 0, false);
+    private volatile Status status = new Status(false, "", "Starting", "", "", 0, 0, List.of(), 1, 0, false, false);
     private volatile long gpuMillis;
     private volatile boolean open = true;
     private volatile Wad wad;
+    private Cleaner cleaner; // of the GPU thread
     private Thread thread;
 
     // from the page, guarded by this
@@ -74,7 +78,7 @@ public class Arcade {
                 Thread.currentThread().interrupt();
             } catch (Throwable e) { // TornadoVM reports a missing GPU as an Error
                 LOG.error("the demo has stopped", e);
-                status = new Status(false, String.valueOf(e.getMessage()), "", "", "", 0, 0, List.of(), 1, 0, false);
+                status = new Status(false, String.valueOf(e.getMessage()), "", "", "", 0, 0, List.of(), 1, 0, false, false);
             }
         });
     }
@@ -86,8 +90,23 @@ public class Arcade {
         }
     }
 
+    /** Null if it cannot run here: the game goes on without. */
+    private static Cleaner cleaner() {
+        try {
+            if (JitnnRuntime.backend() == Backend.TORNADO) {
+                var cleaner = Cleaner.trained();
+                cleaner.warmUp();
+                return cleaner;
+            }
+            LOG.warn("jitNN found no GPU, so there is no network");
+        } catch (IOException | RuntimeException | Error e) {
+            LOG.warnf("no network: %s", e);
+        }
+        return null;
+    }
+
     private void doing(String what) {
-        status = new Status(false, "", what, "", "", 0, 0, List.of(), 1, 0, false);
+        status = new Status(false, "", what, "", "", 0, 0, List.of(), 1, 0, false, false);
     }
 
     private void run() throws Exception {
@@ -97,6 +116,7 @@ public class Arcade {
         var levels = wad.names("E").stream().filter(n -> n.matches("E[1-4]M[1-9]")).distinct().sorted().toList();
         doing("Compiling for the GPU. The first time takes a while");
         String name = levels.contains(first) ? first : levels.getFirst();
+        cleaner = cleaner();
         Game last = null;
         while (open) {
             var level = new Level(wad, name);
@@ -130,7 +150,7 @@ public class Arcade {
         boolean trigger = true;
         int ended = 0; // frames since the level was over
         while (open) {
-            status = new Status(true, "", "", device, eye.fourier.label, millis, gameMillis, levels, skill, look, alone);
+            status = new Status(true, "", "", device, eye.fourier.label, millis, gameMillis, levels, skill, look, cleaner != null, alone);
             if (pages.isEmpty()) {
                 Thread.sleep(20);
                 due = System.nanoTime();
@@ -173,7 +193,7 @@ public class Arcade {
             }
             scene.show(game, moves ? 1 - Math.clamp((due - start) / (float) TIC, 0, 1) : 1, eye, frame++, look);
             long shown = System.nanoTime();
-            eye.look(null);
+            eye.look(look == Develop.NETWORK ? cleaner : null);
             long seen = System.nanoTime();
             gameMillis += ((shown - start) / 1e6 - gameMillis) * 0.05;
             millis += ((seen - shown) / 1e6 - millis) * 0.05;
@@ -269,7 +289,7 @@ public class Arcade {
     }
 
     void look(int look) {
-        if (look >= Develop.CLEAN && look <= Develop.CLASSIC) {
+        if (look >= Develop.CLEAN && look <= Develop.NETWORK) {
             this.look = look;
         }
     }

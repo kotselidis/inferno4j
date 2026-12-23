@@ -65,6 +65,11 @@ final class Cleaner extends Module {
         }
     }
 
+    /** Compiles it, so that the first picture does not wait. */
+    void warmUp() {
+        look(new FloatArray(Develop.FEATURES * ROWS * COLUMNS), new FloatArray((Develop.LEVELS + 1) * 4 * ROWS * COLUMNS));
+    }
+
     /** With what it has learned. */
     static Cleaner trained() throws IOException {
         Path file = Files.createTempFile("cleaner", ".safetensors");

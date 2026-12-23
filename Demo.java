@@ -9,9 +9,14 @@
 //DEPS io.github.beehive-lab:tornado-drivers-cuda:8.3.1-jdk22plus
 //DEPS io.github.beehive-lab:tornado-drivers-metal:8.3.1-jdk22plus
 //DEPS io.github.beehive-lab:tornado-cufft:8.3.1-jdk22plus
+//DEPS io.github.beehive-lab:tornado-cublas:8.3.1-jdk22plus
+//DEPS io.github.beehive-lab:tornado-cudnn:8.3.1-jdk22plus
+//DEPS io.github.beehive-lab:tornado-mlx:8.3.1-jdk22plus
+//DEPS ai.beestream:jitnn-nn:0.3.0
 //SOURCES src/main/java/demo/app/Arcade.java
 //SOURCES src/main/java/demo/app/ArcadeApi.java
 //SOURCES src/main/java/demo/app/ArcadeSocket.java
+//SOURCES src/main/java/demo/app/Cleaner.java
 //SOURCES src/main/java/demo/app/Data.java
 //SOURCES src/main/java/demo/app/Develop.java
 //SOURCES src/main/java/demo/app/Eye.java
@@ -25,6 +30,7 @@
 //SOURCES src/main/java/demo/app/Scene.java
 //SOURCES src/main/java/demo/app/Start.java
 //SOURCES src/main/java/demo/app/Trace.java
+//SOURCES src/main/java/demo/app/Training.java
 //SOURCES src/main/java/demo/app/Wad.java
 //SOURCES src/main/java/demo/app/World.java
 //FILES META-INF/resources/index.html=src/main/resources/META-INF/resources/index.html
@@ -33,6 +39,9 @@
 //FILES META-INF/resources/logos/quarkus.svg=src/main/resources/META-INF/resources/logos/quarkus.svg
 //FILES META-INF/resources/logos/tornadovm.png=src/main/resources/META-INF/resources/logos/tornadovm.png
 //FILES application.properties=src/main/resources/application.properties
+//FILES cleaner.safetensors=src/main/resources/cleaner.safetensors
+//FILES META-INF/resources/logos/jitnn.svg=src/main/resources/META-INF/resources/logos/jitnn.svg
+//FILES code/Cleaner.java=src/main/java/demo/app/Cleaner.java
 //FILES code/Develop.java=src/main/java/demo/app/Develop.java
 //FILES code/Eye.java=src/main/java/demo/app/Eye.java
 //FILES code/Glare.java=src/main/java/demo/app/Glare.java

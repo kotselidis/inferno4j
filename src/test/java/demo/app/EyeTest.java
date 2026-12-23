@@ -45,6 +45,53 @@ class EyeTest {
         }
     }
 
+    /** The same view, a few frames after everything was forgotten, against one that was watched for long. */
+    @Test
+    void theNetworkIsAtLeastAsGoodAsTheFilter() throws Exception {
+        var level = new Level(wad, "E1M2"); // it has not learned from this one
+        var game = new Game(level, 1);
+        var scene = new Scene(wad, level, game);
+        try (var eye = new Eye(scene.world, Eye.Fourier.NONE)) {
+            var cleaner = Cleaner.trained();
+            double filter = 0;
+            double network = 0;
+            int frame = 0;
+            for (int turn = 0; turn < 4; turn++) {
+                game.player.angle += 1.57f;
+                for (int i = 0; i < 400; i++) {
+                    scene.show(game, 1, eye, frame++, Develop.CLEAN);
+                    eye.view.set(Develop.SUDDEN, i == 0 ? 0 : 400);
+                    eye.look(null);
+                }
+                eye.keep = true;
+                eye.look(null);
+                eye.keep = false;
+                float[] light = eye.levels[0].toHeapArray();
+                for (int i = 0; i < 10; i++) {
+                    scene.show(game, 1, eye, frame++, Develop.CLEAN);
+                    eye.view.set(Develop.SUDDEN, i == 0 ? 0 : 24);
+                    eye.keep = i == 9;
+                    eye.look(i == 9 ? cleaner : null);
+                    eye.keep = false;
+                }
+                network += wrong(eye.light(), light);
+                filter += wrong(eye.levels[4].toHeapArray(), light);
+            }
+            System.out.printf("wrong by, in 1/255: filter %.2f, network %.2f%n", filter / 4, network / 4);
+            assertTrue(network < filter, network + " against " + filter);
+        }
+    }
+
+    private static double wrong(float[] a, float[] b) {
+        double sum = 0;
+        for (int i = 0; i < a.length; i++) {
+            if (i % 4 != 3) {
+                sum += Math.abs(a[i] / (1 + a[i]) - b[i] / (1 + b[i]));
+            }
+        }
+        return 255 * sum / (a.length * 0.75);
+    }
+
     private static double difference(int[] a, int[] b) {
         long sum = 0;
         for (int i = 0; i < a.length; i++) {
