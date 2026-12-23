@@ -45,7 +45,8 @@ final class Cleaner extends Module {
         y = y.add(wide2.forward(y).silu());
         y = F.interpolate(y, x.dim(2), x.dim(3), false, false);
         y = join.forward(Tensor.cat(1, y, x)).silu();
-        return F.depthToSpace(out.forward(y), 2, "DCR").softmax(1);
+        Tensor shares = F.depthToSpace(out.forward(y), 2, "DCR").clamp(-12, 12).exp();
+        return shares.div(shares.sum(1, true));
     }
     // end::network[]
 
